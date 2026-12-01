@@ -32,6 +32,11 @@ keeper/      TypeScript (viem) bot: claim fees â†’ size buyback within limits â†
 | Operator | keeper hot wallet | run **allowlisted** (target, function) calls, within per-call + daily HYPE limits; burn allowlisted tokens |
 | Guardian | anyone trusted | pause only |
 
+## Testing against real Montra
+`FORK=1 POOL_ID=<live HYPE pool with unclaimed fees> npx hardhat run scripts/fork-check.ts` (in `contracts/`) copies
+Elysium locally, points that pool's real creator fees at our FeeSplitter, claims, and runs a full round
+(veto, propose, finalize). Nothing is sent to the real chain.
+
 ## Run
 ```bash
 cd contracts && npm test                 # 7 tests

@@ -10,6 +10,14 @@ const config: HardhatUserConfig = {
     settings: { optimizer: { enabled: true, runs: 200 }, evmVersion: "cancun" },
   },
   networks: {
+    // FORK=1 npx hardhat run scripts/fork-check.ts : runs against a local copy of Elysium mainnet
+    hardhat: process.env.FORK
+      ? {
+          chainId: 99901,
+          forking: { url: process.env.ELYSIUM_RPC_URL || "https://rpc.elysium.kinetiq.xyz", ...(process.env.FORK_BLOCK ? { blockNumber: Number(process.env.FORK_BLOCK) } : {}) },
+          chains: { 99901: { hardforkHistory: { cancun: 0 } } },
+        }
+      : {},
     elysium: {
       url: process.env.ELYSIUM_RPC_URL || "https://rpc.elysium.kinetiq.xyz",
       chainId: 99901,

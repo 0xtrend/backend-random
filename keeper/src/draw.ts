@@ -30,6 +30,17 @@ const WINDOW = 9_000n; // RPC log range limit
 const transferEvt = parseAbiItem("event Transfer(address indexed from, address indexed to, uint256 value)");
 const supplyAbi = [{ type: "function", name: "totalSupply", stateMutability: "view", inputs: [], outputs: [{ type: "uint256" }] }] as const;
 
+/** getLogs that halves the block range whenever the RPC refuses (over 10k blocks or over 10k logs). */
+async function getLogsSplit(pub: any, token: Address, from: bigint, to: bigint): Promise<any[]> {
+  try {
+    return await pub.getLogs({ address: token, event: transferEvt, fromBlock: from, toBlock: to });
+  } catch (e) {
+    if (to <= from) throw e;
+    const mid = (from + to) / 2n;
+    return [...(await getLogsSplit(pub, token, from, mid)), ...(await getLogsSplit(pub, token, mid + 1n, to))];
+  }
+}
+
 export type DrawOpts = {
   rpc: string; token: Address; treasury: Address; tokenStartBlock: bigint;
   fromBlock: bigint; toBlock: bigint; label: string;
@@ -73,7 +84,7 @@ export async function runDraw(o: DrawOpts): Promise<DrawResult> {
   const transfers: { block: bigint; idx: number; from: Address; to: Address; value: bigint }[] = [];
   for (let a = o.tokenStartBlock; a <= o.toBlock; a += WINDOW) {
     const b = a + WINDOW - 1n > o.toBlock ? o.toBlock : a + WINDOW - 1n;
-    const logs = await pub.getLogs({ address: o.token, event: transferEvt, fromBlock: a, toBlock: b });
+    const logs = await getLogsSplit(pub, o.token, a, b);
     for (const l of logs) transfers.push({ block: l.blockNumber, idx: l.logIndex, from: getAddress(l.args.from!), to: getAddress(l.args.to!), value: l.args.value! });
   }
   transfers.sort((x, y) => (x.block === y.block ? x.idx - y.idx : x.block < y.block ? -1 : 1));
