@@ -1,0 +1,49 @@
+# Protocol-Owned Treasury on Elysium (Montra)
+
+Montra creator fees (HYPE) → **Treasury** contract → keeper bot buys back the token → burn (or hold / LP later).
+No user deposits, no shares. Owned by a Safe multisig.
+
+```
+contracts/   Hardhat project: Treasury.sol + tests + deploy script (Elysium mainnet 99901 / testnet 99801)
+keeper/      TypeScript (viem) bot: claim fees → size buyback within limits → swap → burn
+```
+
+## Treasury roles
+| Role | Who | Can |
+|---|---|---|
+| Admin | Safe multisig | allowlist calls, set limits, approve spenders, withdraw, unpause |
+| Operator | keeper hot wallet | run **allowlisted** (target, function) calls, within per-call + daily HYPE limits; burn allowlisted tokens |
+| Guardian | anyone trusted | pause only |
+
+## Run
+```bash
+cd contracts && npm test                 # 7 tests
+cp .env.example .env                     # fill ADMIN_SAFE, OPERATOR, GUARDIAN, DEPLOYER_KEY
+npm run deploy:testnet
+
+cd ../keeper && cp .env.example .env     # TREASURY_ADDRESS, TOKEN_ADDRESS, DRY_RUN=true
+npm run once
+```
+
+## Launch order
+1. Create Safe on Elysium (Safe 1.3.0 is deployed there — see addresses in `keeper/src/chain.ts` / Elysium docs).
+2. Deploy Treasury (testnet first).
+3. Launch token on Montra with **Creator fees → Another address = Treasury**.
+4. From Safe: `setAllowedCall(montraClaim, selector)`, `setAllowedCall(montraRouter, swapSelector)`, `setBurnable(token)`.
+5. Run keeper with `DRY_RUN=true`, then `false`.
+
+## Blocked on Montra team
+- Contract addresses + ABIs (registry, factory, hook, router, lens, fee claim).
+- Can a **contract** be the creator-fee recipient, and who can call claim?
+- Can outsiders add liquidity to a Montra v4 pool? (If yes → add an LP strategy instead of / alongside burn.)
+- Who can lower/lock the fee?
+
+Fill in `keeper/src/montra.ts` once you have them.
+
+## Known limitation
+The allowlist checks target + function, **not arguments**. A compromised operator key could call an allowlisted router
+with a different recipient. Mitigations: per-call/daily limits (already in), keep the operator key on a server only,
+and once the Montra router ABI is known, add a small adapter contract that hard-codes `recipient = treasury`.
+
+## Out of scope (for now)
+HyperCore trading — Elysium's read precompile / CoreWriter are not confirmed live and the token has no HyperCore listing.
