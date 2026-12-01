@@ -5,14 +5,20 @@ No user deposits, no shares. Owned by a Safe multisig.
 
 **Deployed (Elysium mainnet, 99901):**
 - Treasury `0x8e309Ae10d93c8091dc11C09749dBc5F8A3810Aa` — [explorer](https://elysium.kinetiq.xyz/explorer/address/0x8e309Ae10d93c8091dc11C09749dBc5F8A3810Aa)
-- PrizePool `0xf1349fEF33708D766A4249c344b6B1E33145ea37` — [explorer](https://elysium.kinetiq.xyz/explorer/address/0xf1349fEF33708D766A4249c344b6B1E33145ea37) (max 2 HYPE per round, 20 HYPE per day, 15-minute rounds)
+- FeeSplitter `0xff0193861B40A4cD05212F698B67A76637944373` — [explorer](https://elysium.kinetiq.xyz/explorer/address/0xff0193861B40A4cD05212F698B67A76637944373) (the Montra creator-fee recipient)
+- PrizePool `0xD7155ce9fa3f483E9C617074264Ec563864e88c2` — [explorer](https://elysium.kinetiq.xyz/explorer/address/0xD7155ce9fa3f483E9C617074264Ec563864e88c2) (15-minute rounds, 5-minute veto window)
 
-## Prize payouts
-Every 15 minutes the keeper runs the draw (`keeper/src/draw.ts`), moves the round's pot from the Treasury into the PrizePool
-(`Treasury.execute(prizePool, pot, fund())`, allowlisted) and calls `PrizePool.payRound`, which pays 50/30/20 on-chain.
-The pool only allows one payout per round, never a future round, caps the pot per round and per day, and stores a hash of
-the published results file. A winner that can't receive HYPE gets it as `owed` and calls `claim(to)`.
-Admin setup (once): `Treasury.setAllowedCall(0xf1349fEF33708D766A4249c344b6B1E33145ea37, 0xb60d4288, true)`.
+## How fees move (no caps, nothing drainable)
+1. Montra creator fees → **FeeSplitter**. Anyone can call `claim()`: it pulls the fees and sends exactly 50% to the
+   PrizePool and 50% to the Treasury. No key chooses the split.
+2. Every 15 minutes the keeper runs the draw (`keeper/src/draw.ts`) and calls `PrizePool.propose(round, pot, winners, resultsHash)`.
+   The pot can't exceed what's in the pool, one round at a time, no repeats or future rounds.
+3. After 5 minutes anyone calls `finalize()` and the winners get 50/30/20. During those 5 minutes the guardian can `veto()`
+   a wrong round; its pot stays for the next one.
+4. **The PrizePool has no withdraw function.** HYPE leaves it only as prizes. A winner that can't receive HYPE gets it as `owed`
+   and calls `claim(to)`.
+
+At launch: creator fees → FeeSplitter (`0xff0193861B40A4cD05212F698B67A76637944373`), then the admin calls `FeeSplitter.setPoolId(poolId)` once.
 
 ```
 contracts/   Hardhat project: Treasury.sol + tests + deploy script (Elysium mainnet 99901 / testnet 99801)

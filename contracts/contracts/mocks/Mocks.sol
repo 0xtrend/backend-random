@@ -19,3 +19,18 @@ contract MockRouter {
 contract Rejecter {
     function claimFrom(address pool, address to) external { (bool ok,) = pool.call(abi.encodeWithSignature("claim(address)", to)); require(ok, "claim failed"); }
 }
+
+/// Minimal stand-in for the Montra launch hook: holds creator fees, only the recipient can claim.
+contract MockHook {
+    address public recipient;
+    constructor(address r) { recipient = r; }
+    receive() external payable {}
+    function claim(bytes32, address to) external {
+        require(msg.sender == recipient, "NotRecipient");
+        (bool ok,) = to.call{value: address(this).balance}("");
+        require(ok, "send");
+    }
+    function updateRecipient(bytes32, address n) external { require(msg.sender == recipient, "NotRecipient"); recipient = n; }
+    function lowerTotalFee(bytes32, uint24) external {}
+    function lockFee(bytes32) external {}
+}

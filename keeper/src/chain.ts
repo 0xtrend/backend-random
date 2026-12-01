@@ -30,9 +30,14 @@ export const erc20Abi = [
 ] as const;
 
 export const prizePoolAbi = [
-  { type: "function", name: "fund", stateMutability: "payable", inputs: [], outputs: [] },
-  { type: "function", name: "payRound", stateMutability: "nonpayable", inputs: [{ name: "roundId", type: "uint256" }, { name: "pot", type: "uint256" }, { name: "winners", type: "address[3]" }, { name: "resultsHash", type: "bytes32" }], outputs: [] },
-  { type: "function", name: "maxPotPerRound", stateMutability: "view", inputs: [], outputs: [{ type: "uint256" }] },
+  { type: "function", name: "propose", stateMutability: "nonpayable", inputs: [{ name: "roundId", type: "uint256" }, { name: "pot", type: "uint256" }, { name: "winners", type: "address[3]" }, { name: "resultsHash", type: "bytes32" }], outputs: [] },
+  { type: "function", name: "finalize", stateMutability: "nonpayable", inputs: [], outputs: [] },
   { type: "function", name: "available", stateMutability: "view", inputs: [], outputs: [{ type: "uint256" }] },
   { type: "function", name: "paused", stateMutability: "view", inputs: [], outputs: [{ type: "bool" }] },
+  { type: "function", name: "vetoDelay", stateMutability: "view", inputs: [], outputs: [{ type: "uint256" }] },
+  { type: "function", name: "pending", stateMutability: "view", inputs: [], outputs: [{ name: "roundId", type: "uint256" }, { name: "pot", type: "uint256" }, { name: "readyAt", type: "uint256" }, { name: "resultsHash", type: "bytes32" }] },
+] as const;
+
+export const feeSplitterAbi = [
+  { type: "function", name: "claim", stateMutability: "nonpayable", inputs: [], outputs: [] },
 ] as const;

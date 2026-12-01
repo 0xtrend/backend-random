@@ -3,7 +3,7 @@ import { formatEther } from "viem";
 import Machine from "./Machine";
 import Background from "./Background";
 import Flywheel from "./Flywheel";
-import { load, ago, type Data, type Activity, TREASURY, POOL_ID, HOOK, EXPLORER, PRIZE_POOL } from "./data";
+import { load, ago, type Data, type Activity, TREASURY, POOL_ID, HOOK, EXPLORER, PRIZE_POOL, FEE_SPLITTER } from "./data";
 
 const num = (v?: bigint, dp = 2) =>
   v === undefined ? "—" : Number(formatEther(v)).toLocaleString(undefined, { maximumFractionDigits: dp });
@@ -177,9 +177,9 @@ export default function App() {
           <Reveal><div className="caps eyebrow">Draw every 15 minutes</div><h2><i>Hold</i> through the round.</h2></Reveal>
           <Reveal>
             <div className="grid">
-              <Stat label="In prize pool" value={d?.prize ? num(d.prize.available, 4) : "—"} unit="HYPE" hint="Max 2 HYPE per round" />
+              <Stat label="In prize pool" value={d?.prize ? num(d.prize.available, 4) : "—"} unit="HYPE" hint="No cap: the whole pot goes out every round" />
               <Stat label="Paid to winners" value={d?.prize ? num(d.prize.paid, 4) : "—"} unit="HYPE" hint={d?.prize ? `${d.prize.rounds} rounds paid` : undefined} />
-              <Stat label="Payout split" value="50 / 30 / 20" unit="%" hint="Paid automatically by the prize contract" />
+              <Stat label="Payout split" value="50 / 30 / 20" unit="%" hint="Only winners can ever receive it" />
             </div>
           </Reveal>
           <div className="steps">
@@ -205,7 +205,7 @@ export default function App() {
               </div>
             ) : (
               <div className="card pending">
-                <p>No rounds paid yet. Each round's winners and payout transaction appear here, paid straight from the prize contract.</p>
+                <p>No rounds paid yet. Each round's winners and payout transaction appear here, paid straight from the prize contract. Nobody, including the team, can withdraw from it.</p>
               </div>
             )}
           </Reveal>
@@ -261,6 +261,7 @@ export default function App() {
           <div className="caps">Contracts</div>
           <div className="addrs">
             <span>Treasury {TREASURY ? <a href={`${EXPLORER}/address/${TREASURY}`} target="_blank" rel="noreferrer"><code>{short(TREASURY)}</code></a> : <code>not deployed</code>}</span>
+            <span>Fee splitter <a href={`${EXPLORER}/address/${FEE_SPLITTER}`} target="_blank" rel="noreferrer"><code>{short(FEE_SPLITTER)}</code></a></span>
             <span>Prize pool <a href={`${EXPLORER}/address/${PRIZE_POOL}`} target="_blank" rel="noreferrer"><code>{short(PRIZE_POOL)}</code></a></span>
             <span>Montra hook <a href={`${EXPLORER}/address/${HOOK}`} target="_blank" rel="noreferrer"><code>{short(HOOK)}</code></a></span>
           </div>

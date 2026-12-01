@@ -2,10 +2,10 @@ import "dotenv/config";
 import { createPublicClient, createWalletClient, http, parseEther, formatEther, type Address } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { readFileSync } from "node:fs";
-import { encodeFunctionData, keccak256, toBytes } from "viem";
-import { elysium, treasuryAbi, erc20Abi, prizePoolAbi } from "./chain.js";
+import { keccak256, toBytes } from "viem";
+import { elysium, treasuryAbi, erc20Abi, prizePoolAbi, feeSplitterAbi } from "./chain.js";
 import { runDraw } from "./draw.js";
-import { buildAddLiquidity, buildClaimCreatorFees, MONTRA_HOOK, montraHookAbi, type Call } from "./montra.js";
+import { buildAddLiquidity, MONTRA_HOOK, montraHookAbi, type Call } from "./montra.js";
 
 const env = (k: string, d?: string) => {
   const v = process.env[k] ?? d;
@@ -20,14 +20,14 @@ const POOL_ID = env("POOL_ID") as `0x${string}`; // Montra/Uniswap v4 pool id (b
 const DRY_RUN = env("DRY_RUN", "true") !== "false";
 const INTERVAL = Number(env("INTERVAL_SECONDS", "900"));
 const MIN_HYPE = parseEther(env("MIN_HYPE_TO_ACT", "0.5"));
-// Only the liquidity half may be spent per run; the prize half stays in the Treasury for the draw.
-const PRIZE_POOL = (process.env.PRIZE_POOL_ADDRESS || undefined) as Address | undefined;
+const PRIZE_POOL = env("PRIZE_POOL_ADDRESS") as Address;
+const FEE_SPLITTER = env("FEE_SPLITTER_ADDRESS") as Address; // the Montra creator-fee recipient
 const DRAW_MINUTES = Number(env("DRAW_MINUTES", "15"));
 const DRAW_ENABLED = env("DRAW_ENABLED", "true") !== "false";
-const MIN_POT = parseEther(env("MIN_POT_HYPE", "0.05")); // below this the pot rolls into the next round
+const MIN_POT = parseEther(env("MIN_POT_HYPE", "0.05")); // below this the pot simply stays for the next round
 const TOKEN_START_BLOCK = BigInt(env("TOKEN_START_BLOCK", "0"));
 const EXCLUDE = (process.env.EXCLUDE ?? "").split(",").map((x) => x.trim()).filter(Boolean) as Address[];
-const LIQUIDITY_SHARE = Number(env("LIQUIDITY_SHARE", "0.5"));
+const LIQUIDITY_SHARE = Number(env("LIQUIDITY_SHARE", "1")); // share of the Treasury balance used per run
 
 const pub = createPublicClient({ chain: elysium, transport: http(RPC) });
 const account = DRY_RUN ? null : privateKeyToAccount(env("OPERATOR_KEY") as `0x${string}`);
@@ -44,12 +44,22 @@ async function send(call: Call) {
   if (r.status !== "success") throw new Error(`${call.label} reverted`);
 }
 
+/** Plain transaction from the operator wallet (not through the Treasury). */
+async function direct(address: Address, abi: any, functionName: string, args: unknown[], label: string) {
+  log(`-> ${label}`);
+  if (DRY_RUN || !wallet) return log("  (dry run, not sent)");
+  const hash = await wallet.writeContract({ address, abi, functionName, args } as any);
+  const r = await pub.waitForTransactionReceipt({ hash });
+  log(`  ${r.status} ${elysium.blockExplorers.default.url}/tx/${hash}`);
+  if (r.status !== "success") throw new Error(`${label} reverted`);
+}
+
 async function tick() {
   if (await pub.readContract({ address: TREASURY, abi: treasuryAbi, functionName: "paused" })) return log("Treasury paused, skipping");
 
-  // 1. Claim creator fees
+  // 1. Claim creator fees through the splitter (permissionless): 50% -> PrizePool, 50% -> Treasury, on-chain
   const pending = await pub.readContract({ address: MONTRA_HOOK, abi: montraHookAbi, functionName: "pendingCreator", args: [POOL_ID] });
-  if (pending > 0n) await send(buildClaimCreatorFees(TREASURY, POOL_ID));
+  if (pending > 0n) await direct(FEE_SPLITTER, feeSplitterAbi, "claim", [], `claim + split ${formatEther(pending)} HYPE`);
   else log("claim: nothing pending");
 
   // 2. Read state
@@ -63,10 +73,8 @@ async function tick() {
   ]);
   log(`treasury HYPE=${formatEther(hype)} token=${formatEther(tokenBal)} lifetimeFees=${formatEther(received)} spentToday=${formatEther(spent)}/${formatEther(daily)}`);
 
-  // 3. Split: half of lifetime fees is the prize pot (drawn every DRAW_MINUTES, see draw.ts),
-  //    half is the liquidity budget. Liquidity is only spent once the Montra LP path is confirmed.
-  const potShare = received / 2n;
-  log(`split: prize half=${formatEther(potShare)} HYPE, liquidity half=${formatEther(received - potShare)} HYPE (lifetime)`);
+  // 3. Everything in the Treasury is the liquidity half (the prize half already went to the PrizePool).
+  log(`liquidity funds received (lifetime): ${formatEther(received)} HYPE`);
 
   let amount = (hype * BigInt(Math.round(LIQUIDITY_SHARE * 10_000))) / 10_000n;
   const remainingDaily = daily > spent ? daily - spent : 0n;
@@ -81,35 +89,35 @@ async function tick() {
 
 // ---- draws: one per DRAW_MINUTES, aligned to the clock (:00 :15 :30 :45 for 15) ----
 let drawFrom: bigint | null = null;
-let carry = 0n;
+
+async function finalizeIfReady() {
+  const [roundId, , readyAt] = await pub.readContract({ address: PRIZE_POOL, abi: prizePoolAbi, functionName: "pending" });
+  if (roundId === 0n) return;
+  const wait = Number(readyAt) * 1000 - Date.now();
+  if (wait > 0) await new Promise((r) => setTimeout(r, wait + 3_000));
+  await direct(PRIZE_POOL, prizePoolAbi, "finalize", [], `finalize round ${roundId}`);
+}
 
 async function drawRound(roundId: bigint) {
   const head = await pub.getBlockNumber();
   if (drawFrom === null) { drawFrom = head; return log(`draw: first round starts at block ${head}`); }
-  const label = `round-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}`;
-  await new Promise((r) => setTimeout(r, 7_000)); // let the next drand round publish
-  const maxPotWei = PRIZE_POOL ? await pub.readContract({ address: PRIZE_POOL, abi: prizePoolAbi, functionName: "maxPotPerRound" }) : undefined;
-  const res = await runDraw({ rpc: RPC, token: TOKEN, treasury: TREASURY, tokenStartBlock: TOKEN_START_BLOCK, fromBlock: drawFrom, toBlock: head, label, carryWei: carry, maxPotWei, exclude: EXCLUDE });
+  await finalizeIfReady(); // previous round, if it is still waiting
+  const pot = await pub.readContract({ address: PRIZE_POOL, abi: prizePoolAbi, functionName: "available" });
+  const label = `round-${new Date(Number(roundId) * 1000).toISOString().slice(0, 16).replace(/[:T]/g, "-")}`;
+  const from = drawFrom;
   drawFrom = head + 1n;
-  if (res.status === "skipped" || res.pot < MIN_POT) {
-    carry = res.pot;
-    return log(`draw ${label}: rolled over ${formatEther(res.pot)} HYPE (${res.status === "skipped" ? res.reason : "pot below minimum"})`);
-  }
+  if (pot < MIN_POT) return log(`draw ${label}: pot ${formatEther(pot)} HYPE below minimum, it stays for the next round`);
+
+  await new Promise((r) => setTimeout(r, 7_000)); // let the next drand round publish
+  const res = await runDraw({ rpc: RPC, token: TOKEN, treasury: TREASURY, tokenStartBlock: TOKEN_START_BLOCK, fromBlock: from, toBlock: head, label, potWei: pot, exclude: [...EXCLUDE, PRIZE_POOL, FEE_SPLITTER] });
+  if (res.status === "skipped") return log(`draw ${label}: skipped (${res.reason}), pot stays for the next round`);
   log(`draw ${label}: pot ${formatEther(res.pot)} HYPE -> ${res.file}`);
   for (const w of res.winners) log(`  #${w.place} ${w.wallet} ${formatEther(w.amountWei)} HYPE`);
-  carry = res.rollover; // anything above the pool's per-round maximum
-  if (!PRIZE_POOL) return log("  PRIZE_POOL_ADDRESS not set: pay manually");
-  const pot = res.pot;
-  const resultsHash = keccak256(toBytes(readFileSync(res.file, "utf8")));
 
-  // 1. Treasury -> PrizePool (allowlisted fund() call, counts toward the Treasury daily limit)
-  await send({ target: PRIZE_POOL, value: pot, data: encodeFunctionData({ abi: prizePoolAbi, functionName: "fund" }), label: "fund prize pool" });
-  // 2. PrizePool pays 50/30/20 (split computed on-chain)
-  log(`-> payRound ${roundId} pot=${formatEther(pot)} HYPE`);
-  if (DRY_RUN || !wallet) return log("  (dry run, not sent)");
-  const hash = await wallet.writeContract({ address: PRIZE_POOL, abi: prizePoolAbi, functionName: "payRound", args: [roundId, pot, res.winners.map((w) => w.wallet) as [Address, Address, Address], resultsHash] });
-  const r = await pub.waitForTransactionReceipt({ hash });
-  log(`  ${r.status} ${elysium.blockExplorers.default.url}/tx/${hash}`);
+  const resultsHash = keccak256(toBytes(readFileSync(res.file, "utf8")));
+  await direct(PRIZE_POOL, prizePoolAbi, "propose", [roundId, res.pot, res.winners.map((w) => w.wallet), resultsHash], `propose ${label}`);
+  // pay out once the guardian's veto window has passed
+  finalizeIfReady().catch((e) => log("finalize error:", (e as Error).message));
 }
 
 function scheduleDraws() {

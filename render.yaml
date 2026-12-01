@@ -16,8 +16,10 @@ services:
         sync: false
       - key: VITE_POOL_ID
         sync: false
+      - key: VITE_FEE_SPLITTER_ADDRESS
+        value: "0xff0193861B40A4cD05212F698B67A76637944373"
       - key: VITE_PRIZE_POOL_ADDRESS
-        value: "0xf1349fEF33708D766A4249c344b6B1E33145ea37"
+        value: "0xD7155ce9fa3f483E9C617074264Ec563864e88c2"
       - key: VITE_X_URL
         sync: false
       - key: VITE_GITHUB_URL
@@ -41,8 +43,10 @@ services:
         sync: false
       - key: POOL_ID
         sync: false
+      - key: FEE_SPLITTER_ADDRESS
+        value: "0xff0193861B40A4cD05212F698B67A76637944373"
       - key: PRIZE_POOL_ADDRESS
-        value: "0xf1349fEF33708D766A4249c344b6B1E33145ea37"
+        value: "0xD7155ce9fa3f483E9C617074264Ec563864e88c2"
       - key: TOKEN_START_BLOCK
         sync: false
       - key: DRAW_MINUTES
@@ -54,4 +58,4 @@ services:
       - key: MIN_HYPE_TO_ACT
         value: "0.5"
       - key: LIQUIDITY_SHARE
-        value: "0.5"
+        value: "1"
