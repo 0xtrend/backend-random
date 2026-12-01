@@ -8,3 +8,4 @@ artifacts/
 typechain-types/
 coverage/
 *.tmp.mjs
+launch-wallet.txt
