@@ -2,7 +2,7 @@ import "dotenv/config";
 import { createPublicClient, createWalletClient, http, parseEther, formatEther, type Address } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { elysium, treasuryAbi, erc20Abi } from "./chain.js";
-import { buildBuyback, buildClaimCreatorFees, quoteBuy, MONTRA_HOOK, montraHookAbi, type Call } from "./montra.js";
+import { buildAddLiquidity, buildClaimCreatorFees, MONTRA_HOOK, montraHookAbi, type Call } from "./montra.js";
 
 const env = (k: string, d?: string) => {
   const v = process.env[k] ?? d;
@@ -17,8 +17,8 @@ const POOL_ID = env("POOL_ID") as `0x${string}`; // Montra/Uniswap v4 pool id (b
 const DRY_RUN = env("DRY_RUN", "true") !== "false";
 const INTERVAL = Number(env("INTERVAL_SECONDS", "900"));
 const MIN_HYPE = parseEther(env("MIN_HYPE_TO_ACT", "0.5"));
-const BUYBACK_SHARE = Number(env("BUYBACK_SHARE", "0.5"));
-const SLIPPAGE_BPS = 100n; // 1%
+// Only the liquidity half may be spent per run; the prize half stays in the Treasury for the weekly draw.
+const LIQUIDITY_SHARE = Number(env("LIQUIDITY_SHARE", "0.5"));
 
 const pub = createPublicClient({ chain: elysium, transport: http(RPC) });
 const account = DRY_RUN ? null : privateKeyToAccount(env("OPERATOR_KEY") as `0x${string}`);
@@ -54,39 +54,19 @@ async function tick() {
   ]);
   log(`treasury HYPE=${formatEther(hype)} token=${formatEther(tokenBal)} lifetimeFees=${formatEther(received)} spentToday=${formatEther(spent)}/${formatEther(daily)}`);
 
-  // 3. Buyback sizing: share of balance, capped by on-chain limits
-  let amount = (hype * BigInt(Math.round(BUYBACK_SHARE * 10_000))) / 10_000n;
+  // 3. Split: half of lifetime fees is the prize pot (paid weekly by the admin, see draw.ts),
+  //    half is the liquidity budget. Liquidity is only spent once the Montra LP path is confirmed.
+  const potShare = received / 2n;
+  log(`split: prize half=${formatEther(potShare)} HYPE, liquidity half=${formatEther(received - potShare)} HYPE (lifetime)`);
+
+  let amount = (hype * BigInt(Math.round(LIQUIDITY_SHARE * 10_000))) / 10_000n;
   const remainingDaily = daily > spent ? daily - spent : 0n;
   if (amount > maxPerCall) amount = maxPerCall;
   if (amount > remainingDaily) amount = remainingDaily;
-  if (amount < MIN_HYPE) return log(`buyback: ${formatEther(amount)} HYPE below minimum, idle`);
+  if (amount < MIN_HYPE) return log(`liquidity: ${formatEther(amount)} HYPE below minimum, idle`);
 
-  const quote = await quoteBuy(TOKEN, amount);
-  if (quote === null) return log("buyback: no quote available (Montra not configured), idle");
-  const minOut = (quote * (10_000n - SLIPPAGE_BPS)) / 10_000n;
-  const buy = buildBuyback(TREASURY, TOKEN, amount, minOut);
-  if (!buy) return log("buyback: Montra router not configured, idle");
-  await send(buy);
-
-  // 4. Burn what we bought (optional policy — could also hold or LP later)
-  const after = await pub.readContract({ address: TOKEN, abi: erc20Abi, functionName: "balanceOf", args: [TREASURY] });
-  const bought = after - tokenBal;
-  if (bought > 0n) {
-    log(`→ burn ${formatEther(bought)} tokens`);
-    if (!DRY_RUN && wallet) {
-      const hash = await wallet.writeContract({ address: TREASURY, abi: treasuryAbi, functionName: "burn", args: [TOKEN, bought] });
-      await pub.waitForTransactionReceipt({ hash });
-    }
-  }
+  const lp = buildAddLiquidity(TREASURY, TOKEN, amount);
+  if (!lp) return log(`liquidity: Montra LP not configured yet, holding ${formatEther(amount)} HYPE`);
+  await send(lp);
 }
 
-async function main() {
-  log(`keeper start chain=${elysium.id} treasury=${TREASURY} dryRun=${DRY_RUN}`);
-  const once = process.argv.includes("--once");
-  do {
-    try { await tick(); } catch (e) { log("tick error:", (e as Error).message); }
-    if (!once) await new Promise((r) => setTimeout(r, INTERVAL * 1000));
-  } while (!once);
-}
-
-main();

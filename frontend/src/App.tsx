@@ -67,8 +67,15 @@ function Socials() {
 const STEPS = [
   { n: "I", t: "Trade", d: "Every buy and sell of the token on Montra pays a creator fee." },
   { n: "II", t: "Collect", d: "Fees are claimed straight into the protocol-owned treasury. No deposits, no shares." },
-  { n: "III", t: "Deploy", d: "A rate-limited keeper puts capital to work: buybacks today, liquidity next." },
-  { n: "IV", t: "Reinvest", d: "Net results stay in the treasury, so every cycle starts larger than the last." },
+  { n: "III", t: "Liquidity", d: "Half builds a treasury-owned LP position in the token’s Montra pool." },
+  { n: "IV", t: "Weekly draw", d: "Half funds a weekly prize pot. Three holders win 50%, 30% and 20%." },
+];
+
+const RULES = [
+  { t: "Weight", d: "Your time-weighted average balance for the week, capped at 3.00% of supply. Bigger, longer holds get better odds." },
+  { t: "Everyone counts", d: "Any wallet with a positive weekly average is in. Exact balances, so small holders never round to zero." },
+  { t: "3.10% rule", d: "Go above 3.10% of supply at any point in the week and that wallet sits out the draw." },
+  { t: "Verifiable", d: "Randomness comes from a public drand round announced in advance. Anyone can re-run the draw." },
 ];
 
 export default function App() {
@@ -94,6 +101,7 @@ export default function App() {
           <div className="brand"><span className={`dot ${t?.paused || err ? "off" : ""}`} /> Treasury</div>
           <div className="links">
             <a href="#flywheel">Flywheel</a>
+            <a href="#draw">Draw</a>
             <a href="#treasury">Treasury</a>
             <a href="#network">Network</a>
           </div>
@@ -152,6 +160,30 @@ export default function App() {
           </div>
         </section>
 
+        <section id="draw">
+          <Reveal><div className="caps eyebrow">Weekly draw</div><h2><i>Hold</i> through the week.</h2></Reveal>
+          <Reveal>
+            <div className="grid">
+              <Stat label="Prize half · lifetime" value={t ? num(t.received / 2n, 4) : "—"} unit="HYPE" />
+              <Stat label="Liquidity half · lifetime" value={t ? num(t.received - t.received / 2n, 4) : "—"} unit="HYPE" />
+              <Stat label="Payout split" value="50 / 30 / 20" unit="%" hint="Three distinct winners, in draw order" />
+            </div>
+          </Reveal>
+          <div className="steps">
+            {RULES.map((r, i) => (
+              <Reveal key={r.t} delay={i * 90}>
+                <div className="step"><h3>{r.t}</h3><p>{r.d}</p></div>
+              </Reveal>
+            ))}
+          </div>
+          <Reveal>
+            <div className="card pending">
+              <div className="caps">Results</div>
+              <p>No draws yet. Each week we publish the eligible wallets, their weights, the randomness round, the winners and the payout transactions here.</p>
+            </div>
+          </Reveal>
+        </section>
+
         <section id="treasury">
           <Reveal><div className="caps eyebrow">Treasury</div><h2><i>Owned</i> by the protocol.</h2></Reveal>
           {t ? (
@@ -205,7 +237,7 @@ export default function App() {
             <span>Montra hook <a href={`${EXPLORER}/address/${HOOK}`} target="_blank" rel="noreferrer"><code>{short(HOOK)}</code></a></span>
           </div>
           <Socials />
-          <div className="caps fine">Fees<span className="sep">∘</span>Treasury<span className="sep">∘</span>Reinvest</div>
+          <div className="caps fine">Fees<span className="sep">∘</span>Liquidity<span className="sep">∘</span>Prizes</div>
         </footer>
       </main>
     </>

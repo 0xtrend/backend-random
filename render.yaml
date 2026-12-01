@@ -45,5 +45,5 @@ services:
         value: "900"
       - key: MIN_HYPE_TO_ACT
         value: "0.5"
-      - key: BUYBACK_SHARE
+      - key: LIQUIDITY_SHARE
         value: "0.5"

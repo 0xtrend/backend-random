@@ -4,7 +4,7 @@ const STAGES = [
   { label: "Trade", sub: "fees paid", angle: -90 },
   { label: "Collect", sub: "into treasury", angle: 0 },
   { label: "Deploy", sub: "buyback · LP", angle: 90 },
-  { label: "Reinvest", sub: "compound", angle: 180 },
+  { label: "Prizes", sub: "50% · weekly draw", angle: 180 },
 ];
 const pos = (deg: number, r = R) => [C + r * Math.cos((deg * Math.PI) / 180), C + r * Math.sin((deg * Math.PI) / 180)];
 // circle path starting at top, clockwise
@@ -12,7 +12,7 @@ const RING = `M ${C} ${C - R} A ${R} ${R} 0 1 1 ${C - 0.01} ${C - R} Z`;
 
 export default function Flywheel() {
   return (
-    <svg className="flywheel" viewBox="-80 -10 580 440" role="img" aria-label="Flywheel: trade, collect, deploy, reinvest">
+    <svg className="flywheel" viewBox="-80 -10 580 440" role="img" aria-label="Flywheel: trade, collect, liquidity, prizes">
       <defs>
         <radialGradient id="fw-core">
           <stop offset="0" stopColor="#5ee0b0" stopOpacity="0.35" />

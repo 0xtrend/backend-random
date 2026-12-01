@@ -55,3 +55,12 @@ export async function quoteBuy(_token: Address, _hypeIn: bigint): Promise<bigint
   // TODO(montra): use Montra lens contract or https://api.montraxyz.com once endpoints are known.
   return null;
 }
+
+/**
+ * Add HYPE (+ reserved project tokens) to the Treasury-owned position in our Montra pool.
+ * Returns null until confirmed: the Montra hook implements beforeAddLiquidity and may block
+ * outside LPs. Ask Montra which contract/function to call, then return it here and allowlist it.
+ */
+export function buildAddLiquidity(_treasury: Address, _token: Address, _hypeIn: bigint): Call | null {
+  return null;
+}
