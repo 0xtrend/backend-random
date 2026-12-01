@@ -9,3 +9,5 @@ typechain-types/
 coverage/
 *.tmp.mjs
 launch-wallet.txt
+logs/
+keeper/draws/
