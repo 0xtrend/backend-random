@@ -3,6 +3,8 @@
 Montra creator fees (HYPE) → **Treasury** contract → keeper bot buys back the token → burn (or hold / LP later).
 No user deposits, no shares. Owned by a Safe multisig.
 
+**Deployed (Elysium mainnet, 99901):** Treasury `0x8e309Ae10d93c8091dc11C09749dBc5F8A3810Aa` — [explorer](https://elysium.kinetiq.xyz/explorer/address/0x8e309Ae10d93c8091dc11C09749dBc5F8A3810Aa)
+
 ```
 contracts/   Hardhat project: Treasury.sol + tests + deploy script (Elysium mainnet 99901 / testnet 99801)
 keeper/      TypeScript (viem) bot: claim fees → size buyback within limits → swap → burn
