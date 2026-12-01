@@ -158,3 +158,6 @@ h2 { font-weight: 800; color: var(--muted); } h2 i { font-style: normal; color: 
 .rounds { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
 .round .win { display: flex; gap: 10px; align-items: center; justify-content: space-between; margin: 10px 0; font-size: 14px; }
 .round .place { color: var(--gold); font-weight: 800; }
+.logo .wheel { transform-origin: 32px 27px; animation: wheel 18s linear infinite; }
+@keyframes wheel { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .logo .wheel { animation: none; } }

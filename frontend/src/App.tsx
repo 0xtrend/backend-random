@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { formatEther } from "viem";
 import Machine from "./Machine";
+import Logo from "./Logo";
 import Background from "./Background";
 import Flywheel from "./Flywheel";
 import { load, ago, type Data, type Activity, TREASURY, POOL_ID, HOOK, EXPLORER, PRIZE_POOL, FEE_SPLITTER } from "./data";
@@ -106,7 +107,7 @@ export default function App() {
       <Background />
       <main>
         <nav>
-          <div className="brand"><span className={`dot ${t?.paused || err ? "off" : ""}`} /> Treasury</div>
+          <div className="brand"><Logo size={30} /> Treasury <span className={`dot ${t?.paused || err ? "off" : ""}`} /></div>
           <div className="links">
             <a href="#flywheel">Flywheel</a>
             <a href="#draw">Draw</a>
