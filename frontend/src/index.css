@@ -154,3 +154,4 @@ h2 { font-weight: 800; color: var(--muted); } h2 i { font-style: normal; color: 
 .pill.gold { background: linear-gradient(180deg, #ffd25e, #ffb020); color: #1b1440; border-color: transparent; }
 .card, .step { border-radius: 14px; }
 @media (max-width: 860px) { .pills { justify-content: center; } }
+.cd { font: 800 30px ui-monospace, monospace; color: var(--gold); margin: 2px 0 8px; letter-spacing: 1px; }

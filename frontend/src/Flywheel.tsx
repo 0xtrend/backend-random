@@ -4,7 +4,7 @@ const STAGES = [
   { label: "Trade", sub: "fees paid", angle: -90 },
   { label: "Collect", sub: "into treasury", angle: 0 },
   { label: "Deploy", sub: "buyback · LP", angle: 90 },
-  { label: "Prizes", sub: "50% · weekly draw", angle: 180 },
+  { label: "Prizes", sub: "50% · every 15 min", angle: 180 },
 ];
 const pos = (deg: number, r = R) => [C + r * Math.cos((deg * Math.PI) / 180), C + r * Math.sin((deg * Math.PI) / 180)];
 // circle path starting at top, clockwise

@@ -68,17 +68,17 @@ const STEPS = [
   { n: "I", t: "Trade", d: "Every buy and sell of the token on Montra pays a creator fee." },
   { n: "II", t: "Collect", d: "Fees are claimed straight into the protocol-owned treasury. No deposits, no shares." },
   { n: "III", t: "Liquidity", d: "Half builds a treasury-owned LP position in the token’s Montra pool." },
-  { n: "IV", t: "Weekly draw", d: "Half funds a weekly prize pot. Three holders win 50%, 30% and 20%." },
+  { n: "IV", t: "Draw every 15 min", d: "Half funds the prize pot. Every 15 minutes three holders win 50%, 30% and 20%." },
 ];
 
 // Shown in the machine until real holder balances are wired in after launch.
 const DEMO_WALLETS = Array.from({ length: 40 }, (_, i) => "0x" + ((i + 7) * 2654435761 % 4294967296).toString(16).padStart(8, "0") + "c0ffee" + (i * 977 % 4096).toString(16).padStart(3, "0"));
 
 const RULES = [
-  { t: "Weight", d: "Your time-weighted average balance for the week, capped at 3.00% of supply. Bigger, longer holds get better odds." },
-  { t: "Everyone counts", d: "Any wallet with a positive weekly average is in. Exact balances, so small holders never round to zero." },
-  { t: "3.10% rule", d: "Go above 3.10% of supply at any point in the week and that wallet sits out the draw." },
-  { t: "Verifiable", d: "Randomness comes from a public drand round announced in advance. Anyone can re-run the draw." },
+  { t: "Weight", d: "Your time-weighted average balance over the 15-minute round, capped at 3.00% of supply. Bigger, longer holds get better odds." },
+  { t: "Everyone counts", d: "Any wallet with a positive average in the round is in. Exact balances, so small holders never round to zero." },
+  { t: "3.10% rule", d: "Go above 3.10% of supply at any point in the round and that wallet sits out that draw." },
+  { t: "Verifiable", d: "Randomness is the first public drand value after the round closes. Nobody knows it early, and anyone can re-run the draw." },
 ];
 
 export default function App() {
@@ -91,6 +91,11 @@ export default function App() {
     const id = setInterval(run, 12_000);
     return () => clearInterval(id);
   }, []);
+
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, []);
+  const left = Math.ceil((15 * 60_000 - (now % (15 * 60_000))) / 1000);
+  const countdown = `${String(Math.floor(left / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}`;
 
   const t = d?.treasury;
   const pct = t?.daily ? Math.min(100, Number((t.spent * 10_000n) / t.daily) / 100) : 0;
@@ -116,18 +121,18 @@ export default function App() {
 
         <section className="hero">
           <div className="hero-text">
-            <div className="caps eyebrow">Weekly holder draw · Elysium</div>
+            <div className="caps eyebrow">Holder draw every 15 minutes · Elysium</div>
             <h1><i>Hold.</i><b>Get drawn.</b></h1>
-            <p>Every trade pays a fee. Half deepens our liquidity, half fills a weekly pot.<br />Three holders win it, picked by public randomness.</p>
-            <div className="pills"><span className="pill gold">50 / 30 / 20 payouts</span><span className="pill">Verifiable draw</span><span className="pill">No deposits</span><span className="pill">Every holder counts</span></div>
+            <p>Every trade pays a fee. Half deepens our liquidity, half fills the prize pot.<br />Every 15 minutes three holders win it, picked by public randomness.</p>
+            <div className="pills"><span className="pill gold">Draw every 15 min</span><span className="pill">50 / 30 / 20 payouts</span><span className="pill">Verifiable draw</span><span className="pill">No deposits</span><span className="pill">Every holder counts</span></div>
             <div className="cta">
               <a className="btn primary" href="#draw">See the draw <span>→</span></a>
               <a className="btn" href="#flywheel">How it works <span>→</span></a>
             </div>
           </div>
           <div className="hero-art">
-            <div className="jackpot"><div className="caps">This week’s pot</div><div className="jv">{t ? num(t.received / 2n, 2) : "—"} <span>HYPE</span></div></div>
-            <Machine wallets={DEMO_WALLETS} size={400} />
+            <div className="jackpot"><div className="caps">Next draw in</div><div className="cd">{countdown}</div><div className="caps">Prize fund · all time</div><div className="jv">{t ? num(t.received / 2n, 2) : "—"} <span>HYPE</span></div></div>
+            <Machine wallets={DEMO_WALLETS} size={480} />
             <div className="caps demo">Demo wallets until the token launches</div>
           </div>
         </section>
@@ -169,11 +174,11 @@ export default function App() {
         </section>
 
         <section id="draw">
-          <Reveal><div className="caps eyebrow">Weekly draw</div><h2><i>Hold</i> through the week.</h2></Reveal>
+          <Reveal><div className="caps eyebrow">Draw every 15 minutes</div><h2><i>Hold</i> through the round.</h2></Reveal>
           <Reveal>
             <div className="grid">
-              <Stat label="Prize half · lifetime" value={t ? num(t.received / 2n, 4) : "—"} unit="HYPE" />
-              <Stat label="Liquidity half · lifetime" value={t ? num(t.received - t.received / 2n, 4) : "—"} unit="HYPE" />
+              <Stat label="Prize half · all time" value={t ? num(t.received / 2n, 4) : "—"} unit="HYPE" />
+              <Stat label="Liquidity half · all time" value={t ? num(t.received - t.received / 2n, 4) : "—"} unit="HYPE" />
               <Stat label="Payout split" value="50 / 30 / 20" unit="%" hint="Three distinct winners, in draw order" />
             </div>
           </Reveal>
@@ -187,7 +192,7 @@ export default function App() {
           <Reveal>
             <div className="card pending">
               <div className="caps">Results</div>
-              <p>No draws yet. Each week we publish the eligible wallets, their weights, the randomness round, the winners and the payout transactions here.</p>
+              <p>No draws yet. After every round we publish the eligible wallets, their weights, the randomness round, the winners and the payout transactions here.</p>
             </div>
           </Reveal>
         </section>

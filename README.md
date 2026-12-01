@@ -1,6 +1,6 @@
 # Protocol-Owned Treasury on Elysium (Montra)
 
-Montra creator fees (HYPE) → **Treasury** → 50% Treasury-owned liquidity in our Montra pool, 50% weekly holder prize draw (`keeper/src/draw.ts`, `npm run draw`).
+Montra creator fees (HYPE) → **Treasury** → 50% Treasury-owned liquidity in our Montra pool, 50% holder prize draw every 15 minutes, run by the keeper (`keeper/src/draw.ts`, `npm run draw`).
 No user deposits, no shares. Owned by a Safe multisig.
 
 **Deployed (Elysium mainnet, 99901):** Treasury `0x8e309Ae10d93c8091dc11C09749dBc5F8A3810Aa` — [explorer](https://elysium.kinetiq.xyz/explorer/address/0x8e309Ae10d93c8091dc11C09749dBc5F8A3810Aa)
