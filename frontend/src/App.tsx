@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { formatEther } from "viem";
-import Sphere from "./Sphere";
+import Machine from "./Machine";
 import Background from "./Background";
 import Flywheel from "./Flywheel";
 import { load, ago, type Data, type Activity, TREASURY, POOL_ID, HOOK, EXPLORER } from "./data";
@@ -71,6 +71,9 @@ const STEPS = [
   { n: "IV", t: "Weekly draw", d: "Half funds a weekly prize pot. Three holders win 50%, 30% and 20%." },
 ];
 
+// Shown in the machine until real holder balances are wired in after launch.
+const DEMO_WALLETS = Array.from({ length: 40 }, (_, i) => "0x" + ((i + 7) * 2654435761 % 4294967296).toString(16).padStart(8, "0") + "c0ffee" + (i * 977 % 4096).toString(16).padStart(3, "0"));
+
 const RULES = [
   { t: "Weight", d: "Your time-weighted average balance for the week, capped at 3.00% of supply. Bigger, longer holds get better odds." },
   { t: "Everyone counts", d: "Any wallet with a positive weekly average is in. Exact balances, so small holders never round to zero." },
@@ -113,15 +116,20 @@ export default function App() {
 
         <section className="hero">
           <div className="hero-text">
-            <div className="caps eyebrow">Protocol-owned liquidity · Elysium</div>
-            <h1><i>Liquidity.</i><b>Self-funded.</b></h1>
-            <p>Trading fees flow in. Liquidity flows out.<br />No deposits. No emissions. No mercenary capital.</p>
+            <div className="caps eyebrow">Weekly holder draw · Elysium</div>
+            <h1><i>Hold.</i><b>Get drawn.</b></h1>
+            <p>Every trade pays a fee. Half deepens our liquidity, half fills a weekly pot.<br />Three holders win it, picked by public randomness.</p>
+            <div className="pills"><span className="pill gold">50 / 30 / 20 payouts</span><span className="pill">Verifiable draw</span><span className="pill">No deposits</span><span className="pill">Every holder counts</span></div>
             <div className="cta">
-              <a className="btn primary" href="#treasury">View treasury <span>→</span></a>
+              <a className="btn primary" href="#draw">See the draw <span>→</span></a>
               <a className="btn" href="#flywheel">How it works <span>→</span></a>
             </div>
           </div>
-          <div className="hero-art"><Sphere size={380} /></div>
+          <div className="hero-art">
+            <div className="jackpot"><div className="caps">This week’s pot</div><div className="jv">{t ? num(t.received / 2n, 2) : "—"} <span>HYPE</span></div></div>
+            <Machine wallets={DEMO_WALLETS} size={400} />
+            <div className="caps demo">Demo wallets until the token launches</div>
+          </div>
         </section>
 
         <Reveal>
