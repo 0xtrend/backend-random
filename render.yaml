@@ -16,6 +16,8 @@ services:
         sync: false
       - key: VITE_POOL_ID
         sync: false
+      - key: VITE_PRIZE_POOL_ADDRESS
+        value: "0xf1349fEF33708D766A4249c344b6B1E33145ea37"
       - key: VITE_X_URL
         sync: false
       - key: VITE_GITHUB_URL
@@ -39,6 +41,12 @@ services:
         sync: false
       - key: POOL_ID
         sync: false
+      - key: PRIZE_POOL_ADDRESS
+        value: "0xf1349fEF33708D766A4249c344b6B1E33145ea37"
+      - key: TOKEN_START_BLOCK
+        sync: false
+      - key: DRAW_MINUTES
+        value: "15"
       - key: DRY_RUN
         value: "true"   # flip to false once you've watched the logs
       - key: INTERVAL_SECONDS

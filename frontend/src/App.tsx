@@ -3,7 +3,7 @@ import { formatEther } from "viem";
 import Machine from "./Machine";
 import Background from "./Background";
 import Flywheel from "./Flywheel";
-import { load, ago, type Data, type Activity, TREASURY, POOL_ID, HOOK, EXPLORER } from "./data";
+import { load, ago, type Data, type Activity, TREASURY, POOL_ID, HOOK, EXPLORER, PRIZE_POOL } from "./data";
 
 const num = (v?: bigint, dp = 2) =>
   v === undefined ? "—" : Number(formatEther(v)).toLocaleString(undefined, { maximumFractionDigits: dp });
@@ -177,9 +177,9 @@ export default function App() {
           <Reveal><div className="caps eyebrow">Draw every 15 minutes</div><h2><i>Hold</i> through the round.</h2></Reveal>
           <Reveal>
             <div className="grid">
-              <Stat label="Prize half · all time" value={t ? num(t.received / 2n, 4) : "—"} unit="HYPE" />
-              <Stat label="Liquidity half · all time" value={t ? num(t.received - t.received / 2n, 4) : "—"} unit="HYPE" />
-              <Stat label="Payout split" value="50 / 30 / 20" unit="%" hint="Three distinct winners, in draw order" />
+              <Stat label="In prize pool" value={d?.prize ? num(d.prize.available, 4) : "—"} unit="HYPE" hint="Max 2 HYPE per round" />
+              <Stat label="Paid to winners" value={d?.prize ? num(d.prize.paid, 4) : "—"} unit="HYPE" hint={d?.prize ? `${d.prize.rounds} rounds paid` : undefined} />
+              <Stat label="Payout split" value="50 / 30 / 20" unit="%" hint="Paid automatically by the prize contract" />
             </div>
           </Reveal>
           <div className="steps">
@@ -190,10 +190,24 @@ export default function App() {
             ))}
           </div>
           <Reveal>
-            <div className="card pending">
-              <div className="caps">Results</div>
-              <p>No draws yet. After every round we publish the eligible wallets, their weights, the randomness round, the winners and the payout transactions here.</p>
-            </div>
+            <h3 className="sub-h">Latest rounds</h3>
+            {d?.prize?.recent.length ? (
+              <div className="rounds">
+                {d.prize.recent.map((r) => (
+                  <div className="card round" key={r.tx}>
+                    <div className="caps">{new Date(Number(r.roundId) * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · pot {num(r.pot, 4)} HYPE</div>
+                    {r.winners.map((w, i) => (
+                      <div className="win" key={w}><span className="place">#{i + 1}</span><a href={`${EXPLORER}/address/${w}`} target="_blank" rel="noreferrer"><code>{short(w)}</code></a><span>{num(r.amounts[i], 4)} HYPE</span></div>
+                    ))}
+                    <a className="hint" href={`${EXPLORER}/tx/${r.tx}`} target="_blank" rel="noreferrer">Payout transaction →</a>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="card pending">
+                <p>No rounds paid yet. Each round's winners and payout transaction appear here, paid straight from the prize contract.</p>
+              </div>
+            )}
           </Reveal>
         </section>
 
@@ -247,6 +261,7 @@ export default function App() {
           <div className="caps">Contracts</div>
           <div className="addrs">
             <span>Treasury {TREASURY ? <a href={`${EXPLORER}/address/${TREASURY}`} target="_blank" rel="noreferrer"><code>{short(TREASURY)}</code></a> : <code>not deployed</code>}</span>
+            <span>Prize pool <a href={`${EXPLORER}/address/${PRIZE_POOL}`} target="_blank" rel="noreferrer"><code>{short(PRIZE_POOL)}</code></a></span>
             <span>Montra hook <a href={`${EXPLORER}/address/${HOOK}`} target="_blank" rel="noreferrer"><code>{short(HOOK)}</code></a></span>
           </div>
           <Socials />

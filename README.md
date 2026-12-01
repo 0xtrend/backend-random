@@ -3,7 +3,16 @@
 Montra creator fees (HYPE) → **Treasury** → 50% Treasury-owned liquidity in our Montra pool, 50% holder prize draw every 15 minutes, run by the keeper (`keeper/src/draw.ts`, `npm run draw`).
 No user deposits, no shares. Owned by a Safe multisig.
 
-**Deployed (Elysium mainnet, 99901):** Treasury `0x8e309Ae10d93c8091dc11C09749dBc5F8A3810Aa` — [explorer](https://elysium.kinetiq.xyz/explorer/address/0x8e309Ae10d93c8091dc11C09749dBc5F8A3810Aa)
+**Deployed (Elysium mainnet, 99901):**
+- Treasury `0x8e309Ae10d93c8091dc11C09749dBc5F8A3810Aa` — [explorer](https://elysium.kinetiq.xyz/explorer/address/0x8e309Ae10d93c8091dc11C09749dBc5F8A3810Aa)
+- PrizePool `0xf1349fEF33708D766A4249c344b6B1E33145ea37` — [explorer](https://elysium.kinetiq.xyz/explorer/address/0xf1349fEF33708D766A4249c344b6B1E33145ea37) (max 2 HYPE per round, 20 HYPE per day, 15-minute rounds)
+
+## Prize payouts
+Every 15 minutes the keeper runs the draw (`keeper/src/draw.ts`), moves the round's pot from the Treasury into the PrizePool
+(`Treasury.execute(prizePool, pot, fund())`, allowlisted) and calls `PrizePool.payRound`, which pays 50/30/20 on-chain.
+The pool only allows one payout per round, never a future round, caps the pot per round and per day, and stores a hash of
+the published results file. A winner that can't receive HYPE gets it as `owed` and calls `claim(to)`.
+Admin setup (once): `Treasury.setAllowedCall(0xf1349fEF33708D766A4249c344b6B1E33145ea37, 0xb60d4288, true)`.
 
 ```
 contracts/   Hardhat project: Treasury.sol + tests + deploy script (Elysium mainnet 99901 / testnet 99801)

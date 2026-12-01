@@ -28,3 +28,11 @@ export const treasuryAbi = [
 export const erc20Abi = [
   { type: "function", name: "balanceOf", stateMutability: "view", inputs: [{ name: "a", type: "address" }], outputs: [{ type: "uint256" }] },
 ] as const;
+
+export const prizePoolAbi = [
+  { type: "function", name: "fund", stateMutability: "payable", inputs: [], outputs: [] },
+  { type: "function", name: "payRound", stateMutability: "nonpayable", inputs: [{ name: "roundId", type: "uint256" }, { name: "pot", type: "uint256" }, { name: "winners", type: "address[3]" }, { name: "resultsHash", type: "bytes32" }], outputs: [] },
+  { type: "function", name: "maxPotPerRound", stateMutability: "view", inputs: [], outputs: [{ type: "uint256" }] },
+  { type: "function", name: "available", stateMutability: "view", inputs: [], outputs: [{ type: "uint256" }] },
+  { type: "function", name: "paused", stateMutability: "view", inputs: [], outputs: [{ type: "bool" }] },
+] as const;

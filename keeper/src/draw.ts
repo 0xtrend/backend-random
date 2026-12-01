@@ -33,10 +33,10 @@ const supplyAbi = [{ type: "function", name: "totalSupply", stateMutability: "vi
 export type DrawOpts = {
   rpc: string; token: Address; treasury: Address; tokenStartBlock: bigint;
   fromBlock: bigint; toBlock: bigint; label: string;
-  carryWei?: bigint; potWei?: bigint; exclude?: Address[]; drandRound?: number;
+  carryWei?: bigint; potWei?: bigint; maxPotWei?: bigint; exclude?: Address[]; drandRound?: number;
 };
 export type DrawResult =
-  | { status: "drawn"; pot: bigint; file: string; winners: { place: number; wallet: Address; amountWei: bigint }[] }
+  | { status: "drawn"; pot: bigint; rollover: bigint; file: string; winners: { place: number; wallet: Address; amountWei: bigint }[] }
   | { status: "skipped"; reason: string; pot: bigint };
 
 /** drand quicknet round that is published first after unix time `t`. */
@@ -62,6 +62,8 @@ export async function runDraw(o: DrawOpts): Promise<DrawResult> {
     const [r0, r1] = await Promise.all([o.fromBlock, o.toBlock].map((b) => pub.readContract({ address: o.treasury, abi: treasuryAbi, functionName: "totalHypeReceived", blockNumber: b })));
     pot = (r1 - r0) / 2n + (o.carryWei ?? 0n);
   }
+  const fullPot = pot;
+  if (o.maxPotWei !== undefined && pot > o.maxPotWei) pot = o.maxPotWei; // the rest rolls over
 
   const supply = await pub.readContract({ address: o.token, abi: supplyAbi, functionName: "totalSupply", blockNumber: o.toBlock });
   const tStart = await ts(o.fromBlock), tEnd = await ts(o.toBlock);
@@ -131,12 +133,12 @@ export async function runDraw(o: DrawOpts): Promise<DrawResult> {
     fromBlock: o.fromBlock.toString(), toBlock: o.toBlock.toString(), startTime: tStart.toString(), endTime: tEnd.toString(), supply: supply.toString(),
     rules: { capPct: "3.00", disqualifyAbovePct: "3.10", splits: "50/30/20", excluded: [...excluded] },
     randomness: { source: "drand quicknet", round: rnd.round, value: rnd.randomness, signature: rnd.signature },
-    potWei: pot.toString(), pot: formatEther(pot),
+    potWei: pot.toString(), pot: formatEther(pot), rolloverWei: (fullPot - pot).toString(),
     disqualified: [...dq].filter((a) => !excluded.has(a)),
     eligible: eligible.map((e) => ({ wallet: e.wallet, avgBalance: e.avg, weight: e.weight.toString() })),
     winners: prizes.map((p) => ({ ...p, amountWei: p.amountWei.toString(), amount: formatEther(p.amountWei), payCall: `Treasury.withdraw(0x0000000000000000000000000000000000000000, ${p.wallet}, ${p.amountWei})` })),
   }, null, 2));
-  return { status: "drawn", pot, file, winners: prizes };
+  return { status: "drawn", pot, rollover: fullPot - pot, file, winners: prizes };
 }
 
 // CLI: npm run draw

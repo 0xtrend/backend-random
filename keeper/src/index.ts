@@ -1,7 +1,9 @@
 import "dotenv/config";
 import { createPublicClient, createWalletClient, http, parseEther, formatEther, type Address } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { elysium, treasuryAbi, erc20Abi } from "./chain.js";
+import { readFileSync } from "node:fs";
+import { encodeFunctionData, keccak256, toBytes } from "viem";
+import { elysium, treasuryAbi, erc20Abi, prizePoolAbi } from "./chain.js";
 import { runDraw } from "./draw.js";
 import { buildAddLiquidity, buildClaimCreatorFees, MONTRA_HOOK, montraHookAbi, type Call } from "./montra.js";
 
@@ -19,6 +21,7 @@ const DRY_RUN = env("DRY_RUN", "true") !== "false";
 const INTERVAL = Number(env("INTERVAL_SECONDS", "900"));
 const MIN_HYPE = parseEther(env("MIN_HYPE_TO_ACT", "0.5"));
 // Only the liquidity half may be spent per run; the prize half stays in the Treasury for the draw.
+const PRIZE_POOL = (process.env.PRIZE_POOL_ADDRESS || undefined) as Address | undefined;
 const DRAW_MINUTES = Number(env("DRAW_MINUTES", "15"));
 const DRAW_ENABLED = env("DRAW_ENABLED", "true") !== "false";
 const MIN_POT = parseEther(env("MIN_POT_HYPE", "0.05")); // below this the pot rolls into the next round
@@ -80,27 +83,40 @@ async function tick() {
 let drawFrom: bigint | null = null;
 let carry = 0n;
 
-async function drawRound() {
+async function drawRound(roundId: bigint) {
   const head = await pub.getBlockNumber();
   if (drawFrom === null) { drawFrom = head; return log(`draw: first round starts at block ${head}`); }
   const label = `round-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}`;
   await new Promise((r) => setTimeout(r, 7_000)); // let the next drand round publish
-  const res = await runDraw({ rpc: RPC, token: TOKEN, treasury: TREASURY, tokenStartBlock: TOKEN_START_BLOCK, fromBlock: drawFrom, toBlock: head, label, carryWei: carry, exclude: EXCLUDE });
+  const maxPotWei = PRIZE_POOL ? await pub.readContract({ address: PRIZE_POOL, abi: prizePoolAbi, functionName: "maxPotPerRound" }) : undefined;
+  const res = await runDraw({ rpc: RPC, token: TOKEN, treasury: TREASURY, tokenStartBlock: TOKEN_START_BLOCK, fromBlock: drawFrom, toBlock: head, label, carryWei: carry, maxPotWei, exclude: EXCLUDE });
   drawFrom = head + 1n;
   if (res.status === "skipped" || res.pot < MIN_POT) {
     carry = res.pot;
     return log(`draw ${label}: rolled over ${formatEther(res.pot)} HYPE (${res.status === "skipped" ? res.reason : "pot below minimum"})`);
   }
-  carry = 0n;
   log(`draw ${label}: pot ${formatEther(res.pot)} HYPE -> ${res.file}`);
-  // The operator key cannot move HYPE out of the Treasury, so the admin sends payouts for now.
-  for (const w of res.winners) log(`  PAYOUT #${w.place} ${w.wallet} ${formatEther(w.amountWei)} HYPE (admin: Treasury.withdraw(0x0, ${w.wallet}, ${w.amountWei}))`);
+  for (const w of res.winners) log(`  #${w.place} ${w.wallet} ${formatEther(w.amountWei)} HYPE`);
+  carry = res.rollover; // anything above the pool's per-round maximum
+  if (!PRIZE_POOL) return log("  PRIZE_POOL_ADDRESS not set: pay manually");
+  const pot = res.pot;
+  const resultsHash = keccak256(toBytes(readFileSync(res.file, "utf8")));
+
+  // 1. Treasury -> PrizePool (allowlisted fund() call, counts toward the Treasury daily limit)
+  await send({ target: PRIZE_POOL, value: pot, data: encodeFunctionData({ abi: prizePoolAbi, functionName: "fund" }), label: "fund prize pool" });
+  // 2. PrizePool pays 50/30/20 (split computed on-chain)
+  log(`-> payRound ${roundId} pot=${formatEther(pot)} HYPE`);
+  if (DRY_RUN || !wallet) return log("  (dry run, not sent)");
+  const hash = await wallet.writeContract({ address: PRIZE_POOL, abi: prizePoolAbi, functionName: "payRound", args: [roundId, pot, res.winners.map((w) => w.wallet) as [Address, Address, Address], resultsHash] });
+  const r = await pub.waitForTransactionReceipt({ hash });
+  log(`  ${r.status} ${elysium.blockExplorers.default.url}/tx/${hash}`);
 }
 
 function scheduleDraws() {
   const period = DRAW_MINUTES * 60_000;
+  const roundEnd = Date.now() - (Date.now() % period) + period;
   setTimeout(async () => {
-    try { await tick(); await drawRound(); } catch (e) { log("draw error:", (e as Error).message); }
+    try { await tick(); await drawRound(BigInt(roundEnd / 1000)); } catch (e) { log("draw error:", (e as Error).message); }
     scheduleDraws();
   }, period - (Date.now() % period));
 }

@@ -14,3 +14,8 @@ contract MockRouter {
     constructor(MockToken t) { token = t; }
     function buy(address to) external payable { token.mint(to, msg.value * 1000); }
 }
+
+/// Contract with no receive(): HYPE sent to it fails.
+contract Rejecter {
+    function claimFrom(address pool, address to) external { (bool ok,) = pool.call(abi.encodeWithSignature("claim(address)", to)); require(ok, "claim failed"); }
+}

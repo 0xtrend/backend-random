@@ -155,3 +155,6 @@ h2 { font-weight: 800; color: var(--muted); } h2 i { font-style: normal; color: 
 .card, .step { border-radius: 14px; }
 @media (max-width: 860px) { .pills { justify-content: center; } }
 .cd { font: 800 30px ui-monospace, monospace; color: var(--gold); margin: 2px 0 8px; letter-spacing: 1px; }
+.rounds { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+.round .win { display: flex; gap: 10px; align-items: center; justify-content: space-between; margin: 10px 0; font-size: 14px; }
+.round .place { color: var(--gold); font-weight: 800; }

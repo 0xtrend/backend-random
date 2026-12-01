@@ -4,6 +4,7 @@ export const RPC = import.meta.env.VITE_RPC_URL || "https://rpc.elysium.kinetiq.
 export const TREASURY = (import.meta.env.VITE_TREASURY_ADDRESS || undefined) as Address | undefined;
 export const TOKEN = (import.meta.env.VITE_TOKEN_ADDRESS || undefined) as Address | undefined;
 export const POOL_ID = (import.meta.env.VITE_POOL_ID || undefined) as Hex | undefined;
+export const PRIZE_POOL = (import.meta.env.VITE_PRIZE_POOL_ADDRESS || "0xf1349fEF33708D766A4249c344b6B1E33145ea37") as Address;
 export const HOOK: Address = "0x6b1216a40b65c83e9c9e18a562c446697b8cf8ec"; // Montra launch hook
 export const EXPLORER = "https://elysium.kinetiq.xyz/explorer";
 const BLOCK_SECONDS = 0.1;
@@ -30,6 +31,14 @@ const treasuryEvents = [
   parseAbiItem("event Withdrawn(address indexed token, address indexed to, uint256 amount)"),
 ];
 
+const prizeAbi = parseAbi([
+  "function available() view returns (uint256)",
+  "function totalPaid() view returns (uint256)",
+  "function roundsPaid() view returns (uint256)",
+]);
+const roundPaidEvt = parseAbiItem("event RoundPaid(uint256 indexed roundId, uint256 pot, address[3] winners, uint256[3] amounts, bytes32 resultsHash)");
+export type Round = { roundId: bigint; pot: bigint; winners: readonly Address[]; amounts: readonly bigint[]; tx: Hex };
+
 export type Activity = { kind: string; amount?: bigint; tx: Hex; block: bigint };
 
 export type Data = {
@@ -37,6 +46,7 @@ export type Data = {
   network: { hookHype: bigint; txCount: number; poolCount: number; windowMin: number; recent: Activity[] };
   treasury?: { hype: bigint; received: bigint; paused: boolean; spent: bigint; daily: bigint; perCall: bigint; burned?: bigint; activity: Activity[] };
   pool?: { pending: bigint; feePips: number };
+  prize?: { available: bigint; paid: bigint; rounds: bigint; recent: Round[] };
 };
 
 export const ago = (head: bigint, b: bigint) => {
@@ -88,6 +98,18 @@ export async function load(): Promise<Data> {
       return { kind: label[l.eventName] ?? l.eventName, amount: args.amount ?? args.value, tx: l.transactionHash!, block: l.blockNumber! };
     });
     d.treasury = { hype, received, paused, spent, daily, perCall, burned, activity };
+  }
+
+  {
+    const p = { address: PRIZE_POOL, abi: prizeAbi } as const;
+    const [available, paid, rounds, logs] = await Promise.all([
+      client.readContract({ ...p, functionName: "available" }),
+      client.readContract({ ...p, functionName: "totalPaid" }),
+      client.readContract({ ...p, functionName: "roundsPaid" }),
+      client.getLogs({ address: PRIZE_POOL, event: roundPaidEvt, fromBlock: from, toBlock: block }).catch(() => []),
+    ]);
+    const recent = logs.reverse().slice(0, 4).map((l) => ({ roundId: l.args.roundId!, pot: l.args.pot!, winners: l.args.winners!, amounts: l.args.amounts!, tx: l.transactionHash! }));
+    d.prize = { available, paid, rounds, recent };
   }
 
   if (POOL_ID) {
