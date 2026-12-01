@@ -1,0 +1,49 @@
+# Render Blueprint: New → Blueprint → pick this repo.
+services:
+  # Dashboard (static site)
+  - type: web
+    name: treasury-frontend
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    envVars:
+      - key: VITE_RPC_URL
+        value: https://rpc.elysium.kinetiq.xyz
+      - key: VITE_TREASURY_ADDRESS
+        sync: false   # set after deploying the contract
+      - key: VITE_TOKEN_ADDRESS
+        sync: false
+      - key: VITE_POOL_ID
+        sync: false
+      - key: VITE_X_URL
+        sync: false
+      - key: VITE_GITHUB_URL
+        sync: false
+
+  # Keeper bot (runs 24/7, claims fees, buys back). Needs a paid worker plan.
+  - type: worker
+    name: treasury-keeper
+    runtime: node
+    rootDir: keeper
+    buildCommand: npm ci
+    startCommand: npm start
+    envVars:
+      - key: ELYSIUM_RPC_URL
+        value: https://rpc.elysium.kinetiq.xyz
+      - key: OPERATOR_KEY
+        sync: false   # keeper hot wallet private key, set in Render dashboard only
+      - key: TREASURY_ADDRESS
+        sync: false
+      - key: TOKEN_ADDRESS
+        sync: false
+      - key: POOL_ID
+        sync: false
+      - key: DRY_RUN
+        value: "true"   # flip to false once you've watched the logs
+      - key: INTERVAL_SECONDS
+        value: "900"
+      - key: MIN_HYPE_TO_ACT
+        value: "0.5"
+      - key: BUYBACK_SHARE
+        value: "0.5"
