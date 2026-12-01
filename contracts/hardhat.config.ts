@@ -29,6 +29,14 @@ const config: HardhatUserConfig = {
       accounts,
     },
   },
+  // Contract verification on the Elysium Blockscout explorer (no API key needed; placeholder only)
+  etherscan: {
+    apiKey: { elysium: "blockscout" },
+    customChains: [
+      { network: "elysium", chainId: 99901, urls: { apiURL: "https://elysium.kinetiq.xyz/api/verify", browserURL: "https://elysium.kinetiq.xyz" } },
+    ],
+  },
+  sourcify: { enabled: false },
 };
 
 export default config;
